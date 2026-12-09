@@ -11,11 +11,13 @@
   --font-cursive: 'Dancing Script', 'Caveat', 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive;
 }
 
+html,
 body {
   background-color: #F4EBDD;
   color: #263F32;
   font-family: var(--font-playfair);
   overflow-x: hidden;
+  max-width: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

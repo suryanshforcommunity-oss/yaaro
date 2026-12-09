@@ -805,8 +805,10 @@ export default function HomePage() {
                     <div className="relative border-2 border-deepgreen overflow-hidden">
                       <img
                         alt={filteredRooms[0].title}
-                        className="w-full h-[400px] object-cover"
+                        className="w-full h-[260px] sm:h-[400px] object-cover"
                         src={filteredRooms[0].images[0]}
+                        loading="lazy"
+                        decoding="async"
                       />
                       <div className="absolute top-4 left-4 bg-tomato text-cream px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider border border-deepgreen">
                         0% BROKERAGE • {filteredRooms[0].city.toUpperCase()}
@@ -1107,6 +1109,14 @@ export default function HomePage() {
                   <span className="text-[10px] text-cream/50 block">
                     No spam. Only domestic harmony dispatches.
                   </span>
+                  <div className="pt-2 flex flex-wrap items-center gap-4 text-[11px] text-cream/80">
+                    <a href="mailto:support@yaaro.live" className="hover:text-butter underline">
+                      support@yaaro.live
+                    </a>
+                    <a href="tel:+918045681200" className="hover:text-butter underline">
+                      +91 80 4568 1200
+                    </a>
+                  </div>
                 </form>
               )}
             </div>
@@ -1114,8 +1124,8 @@ export default function HomePage() {
 
           {/* Copyright & Bottom Metadata */}
           <div className="flex flex-col sm:flex-row items-center justify-between text-xs font-mono text-cream/50 gap-4">
-            <div>© 2026 YAARO CO-LIVING TECHNOLOGIES PVT. LTD. ALL RIGHTS RESERVED.</div>
-            <div className="flex items-center gap-6">
+            <div>© {new Date().getFullYear()} YAARO CO-LIVING TECHNOLOGIES PVT. LTD. ALL RIGHTS RESERVED.</div>
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-4 sm:gap-6">
               <Link href="/privacy" className="hover:text-cream">
                 PRIVACY POLICY
               </Link>

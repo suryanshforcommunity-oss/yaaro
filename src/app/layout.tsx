@@ -4,11 +4,37 @@ import { PWARegistration } from '@/components/PWARegistration'
 import RealtimeNotificationToast from '@/components/RealtimeNotificationToast'
 
 export const metadata: Metadata = {
-  title: 'YAARO — Find your people. Find your place.',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://yaaro.live'),
+  title: {
+    default: 'YAARO — Find your people. Find your place.',
+    template: '%s | YAARO',
+  },
   description:
-    'YAARO is a shared-living platform combining roommate discovery, compatibility matching, room listings, shared expenses, and community.',
+    'YAARO is a zero-brokerage shared-living platform combining verified flatmate discovery, compatibility matching, room listings, shared expenses, and digital rent compacts.',
+  keywords: [
+    'flatmate finder India',
+    'verified roommate app',
+    'zero brokerage rooms',
+    'shared flat Pune Mumbai Bangalore',
+    'co-living compatibility',
+    'YAARO',
+  ],
   applicationName: 'YAARO',
   manifest: '/manifest.webmanifest',
+  openGraph: {
+    type: 'website',
+    locale: 'en_IN',
+    siteName: 'YAARO.live',
+    title: 'YAARO — Find your people. Find your place.',
+    description:
+      'Zero-brokerage flatmate matching, verified rooms, mutual roommate confirmation, and shared expense ledgers for Urban India.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'YAARO — Find your people. Find your place.',
+    description:
+      'Find compatible, verified flatmates and zero-brokerage rooms across Urban India.',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',

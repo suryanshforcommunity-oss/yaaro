@@ -411,7 +411,7 @@ export default function ExpensesPage() {
                 FLAT VERIFIED • FLATMATE VACANT
               </span>
               <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-deepgreen font-serif">
-                Your flat is ready. Your flatmate isn't!
+                Your flat is ready. Your flatmate isn&apos;t!
               </h1>
               <p className="font-serif italic text-base text-deepgreen/80 max-w-lg mx-auto">
                 Find someone compatible to share your flat and start managing expenses together.
@@ -618,7 +618,7 @@ export default function ExpensesPage() {
               {/* Flatmate's Share */}
               <div className="p-5 border-2 border-deepgreen bg-cream-light shadow-[4px_4px_0px_#263F32]">
                 <span className="font-sans text-[10px] uppercase tracking-wider text-deepgreen/60 font-bold block mb-1">
-                  {ledgerState?.flatmate?.fullName.split(' ')[0].toUpperCase()}'S SHARE
+                  {ledgerState?.flatmate?.fullName.split(' ')[0].toUpperCase()}&apos;S SHARE
                 </span>
                 <div className="text-3xl font-black text-deepgreen font-serif">
                   ₹{monthlyData?.flatmateShareTotal.toLocaleString() || '0'}
@@ -834,7 +834,7 @@ export default function ExpensesPage() {
 
               {monthlyData?.transactions.length === 0 ? (
                 <div className="p-8 text-center text-sm font-serif italic text-deepgreen/60 border-2 border-dashed border-deepgreen/30 bg-cream">
-                  No expenses recorded for this month yet. Use "Upload Bill" or "Add Expense" to start logging!
+                  No expenses recorded for this month yet. Use &ldquo;Upload Bill&rdquo; or &ldquo;Add Expense&rdquo; to start logging!
                 </div>
               ) : (
                 <div className="divide-y border border-deepgreen bg-cream">
@@ -1490,7 +1490,7 @@ export default function ExpensesPage() {
               Dispute Shared Expense
             </h3>
             <p className="font-serif italic text-xs text-deepgreen/80">
-              Disputing "{disputeModalExpense.title}" (₹{disputeModalExpense.amount.toLocaleString()}) will notify your flatmate and pause settlement for this item.
+              Disputing &ldquo;{disputeModalExpense.title}&rdquo; (₹{disputeModalExpense.amount.toLocaleString()}) will notify your flatmate and pause settlement for this item.
             </p>
 
             <form onSubmit={handleSubmitDispute} className="space-y-3">

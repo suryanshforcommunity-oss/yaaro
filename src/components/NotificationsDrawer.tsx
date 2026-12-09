@@ -159,7 +159,7 @@ export default function NotificationsDrawer({
                   <CheckCheck className="h-6 w-6 text-deepgreen" />
                 </div>
                 <h4 className="font-serif font-bold text-sm text-deepgreen uppercase">
-                  YOU'RE ALL CAUGHT UP!
+                  YOU&apos;RE ALL CAUGHT UP!
                 </h4>
                 <p className="font-serif italic text-xs text-deepgreen/70">
                   New likes, mutual YAARO matches, messages, and chemistry challenges will arrive here.

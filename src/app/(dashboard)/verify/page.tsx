@@ -354,7 +354,7 @@ export default function VerificationCenterPage() {
                     Method A: One-Click Magic Link (Recommended)
                   </span>
                   <p className="font-serif text-deepgreen/80 text-xs leading-relaxed">
-                    Open your email inbox and click the **"Confirm Your Email"** or **"Log In"** button. Your browser will authenticate automatically and grant your verified badge!
+                    Open your email inbox and click the **&ldquo;Confirm Your Email&rdquo;** or **&ldquo;Log In&rdquo;** button. Your browser will authenticate automatically and grant your verified badge!
                   </p>
                   <button
                     type="button"
@@ -413,7 +413,7 @@ export default function VerificationCenterPage() {
                 </form>
 
                 <p className="font-mono text-[10px] text-deepgreen/60">
-                  Tip: Emails usually arrive within 2–5 seconds. Check your spam/promotions folder if you don't see it immediately.
+                  Tip: Emails usually arrive within 2–5 seconds. Check your spam/promotions folder if you don&apos;t see it immediately.
                 </p>
               </div>
             </div>
