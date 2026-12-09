@@ -7,10 +7,11 @@ import Link from 'next/link'
 
 interface LiveAlert {
   id: string
-  type: 'verified' | 'revoked' | 'suspended' | 'general'
+  type: 'verified' | 'revoked' | 'suspended' | 'roommate_request' | 'roommate_confirmed' | 'general'
   title: string
   body: string
   actionUrl?: string
+  actionLabel?: string
 }
 
 export default function RealtimeNotificationToast() {
@@ -52,16 +53,25 @@ export default function RealtimeNotificationToast() {
               if (!notif) return
 
               let alertType: LiveAlert['type'] = 'general'
+              let actionLabel = 'Acknowledge Status'
               if (notif.type === 'verification_approved') alertType = 'verified'
               else if (notif.type === 'verification_revoked') alertType = 'revoked'
               else if (notif.type === 'account_suspended') alertType = 'suspended'
+              else if (notif.type === 'roommate_confirm_request') {
+                alertType = 'roommate_request'
+                actionLabel = 'Review & Confirm Roommate'
+              } else if (notif.type === 'flatmate_confirmed') {
+                alertType = 'roommate_confirmed'
+                actionLabel = 'Open Chat & Rent Agreement'
+              }
 
               setActiveAlert({
                 id: notif.id || String(Date.now()),
                 type: alertType,
                 title: notif.title || 'Notification Update',
-                body: notif.body || 'Your account status was updated by Admin.',
+                body: notif.body || 'Your account status was updated.',
                 actionUrl: notif.action_url || '/dashboard',
+                actionLabel,
               })
             }
           )
@@ -127,9 +137,9 @@ export default function RealtimeNotificationToast() {
 
   if (!activeAlert) return null
 
-  const isVerified = activeAlert.type === 'verified'
+  const isVerified = activeAlert.type === 'verified' || activeAlert.type === 'roommate_confirmed'
   const isSuspended = activeAlert.type === 'suspended'
-  const isRevoked = activeAlert.type === 'revoked'
+  const isRoommateRequest = activeAlert.type === 'roommate_request'
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-deepgreen/60 backdrop-blur-sm animate-fade-in">
@@ -172,7 +182,7 @@ export default function RealtimeNotificationToast() {
           <div className="space-y-2 flex-1">
             <div className="flex items-center gap-2">
               <span className="font-mono text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 bg-white/70 border border-current">
-                OFFICIAL YAARO COMPLIANCE UPDATE
+                {isRoommateRequest ? 'MUTUAL ROOMMATE CONFIRMATION' : 'OFFICIAL YAARO COMPLIANCE UPDATE'}
               </span>
             </div>
 
@@ -195,7 +205,7 @@ export default function RealtimeNotificationToast() {
                       : 'bg-deepgreen text-cream hover:bg-tomato'
                   }`}
                 >
-                  <span>Acknowledge Status</span>
+                  <span>{activeAlert.actionLabel || 'Acknowledge Status'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               )}

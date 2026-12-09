@@ -81,14 +81,7 @@ export default function AdminModerationPage() {
   }
 
   useEffect(() => {
-    // Check session storage for saved admin key
-    const saved = typeof window !== 'undefined' ? sessionStorage.getItem('yaaro_admin_key') : null
-    if (saved) {
-      setAdminKey(saved)
-      refreshData(saved)
-    } else {
-      refreshData()
-    }
+    refreshData()
   }, [])
 
   const handleUnlockTerminal = async (e: React.FormEvent) => {
@@ -98,9 +91,6 @@ export default function AdminModerationPage() {
     if (res.success) {
       const validKey = keyInput.trim()
       setAdminKey(validKey)
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('yaaro_admin_key', validKey)
-      }
       setIsUnlocked(true)
       await refreshData(validKey)
     } else {
@@ -309,9 +299,6 @@ export default function AdminModerationPage() {
 
             <button
               onClick={async () => {
-                if (typeof window !== 'undefined') {
-                  sessionStorage.removeItem('yaaro_admin_key')
-                }
                 await signOutUser()
               }}
               className="px-3 py-1.5 bg-tomato hover:bg-tomato-dark text-cream font-mono text-[11px] font-bold uppercase transition-colors border border-cream/30 shadow-[2px_2px_0px_#000] flex items-center gap-1.5 cursor-pointer"

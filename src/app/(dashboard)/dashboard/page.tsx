@@ -28,15 +28,13 @@ export default function DashboardPage() {
 
   useEffect(() => {
     async function loadData() {
-      const data = await getCurrentUserSessionData()
+      const [data, candidates] = await Promise.all([
+        getCurrentUserSessionData(),
+        getDiscoveryFeed().catch(() => []),
+      ])
       setUserData(data)
-      try {
-        const candidates = await getDiscoveryFeed()
-        if (candidates && candidates.length > 0) {
-          setTopMatch(candidates[0])
-        }
-      } catch {
-        // Non-blocking
+      if (candidates && candidates.length > 0) {
+        setTopMatch(candidates[0])
       }
       setIsLoading(false)
     }

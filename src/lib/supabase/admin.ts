@@ -1,16 +1,17 @@
 import { createClient } from '@supabase/supabase-js'
 import { Database } from '@/types/database'
+import { assertSafeServerEnvironment } from '@/lib/env-guard'
 
 /**
  * Creates an admin Supabase client utilizing the service role key.
  * Only use in server environments (Server Actions, Route Handlers)
  * for administrative data persistence and bypassing RLS blocks.
+ * Fails closed if credentials are missing or if a preview deployment points to production.
  */
 export function createAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://wxdtfzeanjbbgymkhauo.supabase.co'
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
+  const { supabaseUrl, serviceRoleKey } = assertSafeServerEnvironment()
 
-  return createClient<Database>(url, serviceRoleKey, {
+  return createClient<Database>(supabaseUrl, serviceRoleKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

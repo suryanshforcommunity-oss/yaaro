@@ -16,20 +16,39 @@ export interface AdminMetrics {
   estimatedMRR: number
 }
 
-const ADMIN_EMAIL = process.env.YAARO_ADMIN_EMAIL || 'admin@yaaro.live'
-const ADMIN_SECRET_KEY = process.env.YAARO_ADMIN_SECRET || 'YaaroAdmin#2026!MasterKey'
+const ADMIN_EMAIL = (process.env.YAARO_ADMIN_EMAIL || 'admin@yaaro.live').trim().toLowerCase()
+
+function getAdminSecretKey(): string {
+  return process.env.YAARO_ADMIN_SECRET?.trim() || ''
+}
 
 export async function verifyAdminPasskeyAction(passkey: string) {
-  if (passkey === ADMIN_SECRET_KEY) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user || !user.email || user.email.toLowerCase() !== ADMIN_EMAIL) {
+    return { success: false, message: 'Access denied: Authenticated administrator session required.' }
+  }
+
+  const secret = getAdminSecretKey()
+  if (!secret) {
+    return { success: false, message: 'Administrative secret key is not configured on the server.' }
+  }
+
+  if (passkey === secret) {
     return { success: true }
   }
   return { success: false, message: 'Invalid administrative security key.' }
 }
 
 async function isAuthorizedAdmin(user: any, passkey?: string): Promise<boolean> {
-  if (passkey && passkey === ADMIN_SECRET_KEY) return true
-  if (user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) return true
-  return false
+  if (!user || !user.email) return false
+  if (user.email.toLowerCase() !== ADMIN_EMAIL) return false
+
+  if (passkey) {
+    const secret = getAdminSecretKey()
+    return Boolean(secret && passkey === secret)
+  }
+  return true
 }
 
 export async function getAdminDashboardDataAction(adminKey?: string) {

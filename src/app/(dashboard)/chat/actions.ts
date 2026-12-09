@@ -5,6 +5,14 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { createNotification } from '@/lib/notifications'
 import { getBlockedUserIds } from '../matches/actions'
+import {
+  assertConversationParticipant,
+  assertRentAgreementAccess,
+  deriveConfirmationState,
+  advanceMutualConfirmation,
+  buildWhatsAppChatUrl,
+  type RoommateConfirmationState,
+} from '@/lib/chat-security'
 
 export interface ChatThreadItem {
   id: string
@@ -23,6 +31,7 @@ export interface ChatThreadItem {
   unread: number
   lastMessageAt?: string
   otherUserId: string
+  whatsappUrl: string
 }
 
 export interface ChatMessageItem {
@@ -218,10 +227,13 @@ export async function getUserConversations(): Promise<ChatThreadItem[]> {
       if (snippetText.startsWith('{"type":"room_share"')) snippetText = '📍 Shared a verified room listing'
       else if (snippetText.startsWith('{"type":"profile_share"')) snippetText = '👤 Shared a flatmate dossier'
       else if (snippetText.startsWith('{"type":"compatibility_share"')) snippetText = '⚡ Shared chemistry breakdown'
+      else if (snippetText.startsWith('{"type":"roommate_confirmation"')) snippetText = '🤝 Roommate confirmation update'
+
+      const displayName = p?.full_name || 'YAARO Flatmate'
 
       return {
         id: c.id,
-        name: p?.full_name || 'YAARO Flatmate',
+        name: displayName,
         age: p?.age || 24,
         role: p?.occupation || 'Co-Living Member',
         locality: p?.locality || 'Central Hub',
@@ -236,6 +248,7 @@ export async function getUserConversations(): Promise<ChatThreadItem[]> {
         unread: unreadMap.get(c.id) || 0,
         lastMessageAt: c.last_message_at || c.updated_at,
         otherUserId: otherId,
+        whatsappUrl: buildWhatsAppChatUrl(p?.phone, displayName),
       }
     })
   } catch (err) {
@@ -253,6 +266,15 @@ export async function getConversationMessages(conversationId: string): Promise<C
     const { data: { user } } = await userClient.auth.getUser()
 
     if (!user) return []
+
+    // 0. Strictly verify caller is one of the two participants of this conversation
+    const { data: conv } = await db
+      .from('conversations')
+      .select('participant_one, participant_two')
+      .eq('id', conversationId)
+      .maybeSingle()
+
+    assertConversationParticipant(conv, user.id)
 
     // 1. Fetch messages
     const { data: messages, error } = await db
@@ -308,6 +330,14 @@ export async function markConversationAsRead(conversationId: string): Promise<bo
     const { data: { user } } = await userClient.auth.getUser()
     if (!user) return false
 
+    const { data: conv } = await db
+      .from('conversations')
+      .select('participant_one, participant_two')
+      .eq('id', conversationId)
+      .maybeSingle()
+
+    assertConversationParticipant(conv, user.id)
+
     await db
       .from('messages')
       .update({ is_read: true })
@@ -352,6 +382,8 @@ export async function sendChatMessage(
     if (!conv) {
       return { success: false, error: 'Conversation not found' }
     }
+
+    assertConversationParticipant(conv, user.id)
 
     const otherUserId = conv.participant_one === user.id ? conv.participant_two : conv.participant_one
     const blockedIds = await getBlockedUserIds(user.id)
@@ -499,7 +531,155 @@ export async function shareCompatibilityAction(
 }
 
 /**
- * Generate a 1-page digital flatmate agreement and publish it to the chat
+ * Request or confirm a mutual (2-sided) roommate pairing.
+ * When the first roommate confirms, the status becomes 'pending_second_party' and
+ * sends a real-time pop-up notification to the other roommate.
+ * Only when both sides confirm does it become 'mutually_confirmed'.
+ */
+export async function requestOrConfirmRoommateAction(conversationId: string): Promise<{
+  success: boolean
+  state: RoommateConfirmationState
+  message: string
+}> {
+  try {
+    const { userClient, db } = await getDbClient()
+    const { data: { user } } = await userClient.auth.getUser()
+
+    if (!user) {
+      return {
+        success: false,
+        state: { status: 'none', initiatorId: null, confirmedBy: [] },
+        message: 'Not authenticated',
+      }
+    }
+
+    const { data: conv } = await db
+      .from('conversations')
+      .select('participant_one, participant_two')
+      .eq('id', conversationId)
+      .maybeSingle()
+
+    assertConversationParticipant(conv, user.id)
+
+    const { data: existingMsgs } = await db
+      .from('messages')
+      .select('sender_id, message_type, content')
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true })
+
+    const currentState = deriveConfirmationState(existingMsgs || [])
+    const nextState = advanceMutualConfirmation(currentState, user.id, conv)
+
+    if (
+      currentState.status === nextState.status &&
+      currentState.confirmedBy.length === nextState.confirmedBy.length
+    ) {
+      return {
+        success: true,
+        state: nextState,
+        message:
+          nextState.status === 'mutually_confirmed'
+            ? 'You are already mutually confirmed roommates!'
+            : 'Confirmation request already sent. Waiting for your roommate to confirm on their side.',
+      }
+    }
+
+    const otherUserId = conv.participant_one === user.id ? conv.participant_two : conv.participant_one
+    const { data: myProfile } = await db
+      .from('profiles')
+      .select('full_name')
+      .eq('id', user.id)
+      .maybeSingle()
+
+    const myName = myProfile?.full_name || 'Your Flatmate Match'
+    const payload = JSON.stringify({
+      type: 'roommate_confirmation',
+      status: nextState.status,
+      initiatorId: nextState.initiatorId,
+      initiatorName: myName,
+      confirmedBy: nextState.confirmedBy,
+      updatedAt: new Date().toISOString(),
+    })
+
+    await sendChatMessage(conversationId, payload, 'system_match')
+
+    if (nextState.status === 'pending_second_party') {
+      await createNotification({
+        userId: otherUserId,
+        type: 'roommate_confirm_request',
+        title: `🤝 ${myName} confirmed you as their Roommate!`,
+        body: `${myName} wants to lock in as your confirmed roommate. Confirm on your side to finalize the pairing and unlock your private two-party Rent Agreement.`,
+        actionUrl: `/chat?user=${user.id}`,
+      })
+      revalidatePath('/chat')
+      return {
+        success: true,
+        state: nextState,
+        message: 'Confirmation sent! Waiting for the other roommate to confirm on their screen.',
+      }
+    }
+
+    if (nextState.status === 'mutually_confirmed') {
+      await createNotification({
+        userId: otherUserId,
+        type: 'flatmate_confirmed',
+        title: `🎉 Mutual Roommate Confirmed with ${myName}!`,
+        body: `Both sides have confirmed! Your private two-party Rent Agreement is now unlocked and restricted exclusively to you and ${myName}.`,
+        actionUrl: `/chat?user=${user.id}`,
+      })
+      revalidatePath('/chat')
+      return {
+        success: true,
+        state: nextState,
+        message: '🎉 Both sides confirmed! You are now official roommates and your private Rent Agreement is unlocked.',
+      }
+    }
+
+    return { success: true, state: nextState, message: 'Roommate status updated.' }
+  } catch (err: any) {
+    return {
+      success: false,
+      state: { status: 'none', initiatorId: null, confirmedBy: [] },
+      message: err.message || 'Failed to update roommate confirmation.',
+    }
+  }
+}
+
+export async function declineRoommateConfirmationAction(conversationId: string): Promise<{
+  success: boolean
+  message: string
+}> {
+  try {
+    const { userClient, db } = await getDbClient()
+    const { data: { user } } = await userClient.auth.getUser()
+    if (!user) return { success: false, message: 'Not authenticated' }
+
+    const { data: conv } = await db
+      .from('conversations')
+      .select('participant_one, participant_two')
+      .eq('id', conversationId)
+      .maybeSingle()
+
+    assertConversationParticipant(conv, user.id)
+
+    const payload = JSON.stringify({
+      type: 'roommate_confirmation',
+      status: 'declined',
+      initiatorId: null,
+      confirmedBy: [],
+      updatedAt: new Date().toISOString(),
+    })
+
+    await sendChatMessage(conversationId, payload, 'system_match')
+    revalidatePath('/chat')
+    return { success: true, message: 'Roommate confirmation request declined.' }
+  } catch (err: any) {
+    return { success: false, message: err.message || 'Failed to decline request.' }
+  }
+}
+
+/**
+ * Generate a 1-page digital rent agreement accessible ONLY to the two mutually confirmed roommates
  */
 export async function generateFlatAgreementAction(conversationId: string): Promise<{
   success: boolean
@@ -512,14 +692,21 @@ export async function generateFlatAgreementAction(conversationId: string): Promi
 
     if (!user) return { success: false, agreementText: '', error: 'Not authenticated' }
 
-    // Fetch conversation participants
+    // Fetch conversation participants & strictly verify caller belongs to this pair
     const { data: conv } = await db
       .from('conversations')
       .select('participant_one, participant_two')
       .eq('id', conversationId)
       .single()
 
-    if (!conv) return { success: false, agreementText: '', error: 'Conversation not found' }
+    const { data: existingMsgs } = await db
+      .from('messages')
+      .select('sender_id, message_type, content')
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true })
+
+    const confirmationState = deriveConfirmationState(existingMsgs || [])
+    assertRentAgreementAccess(conv, user.id, confirmationState)
 
     const { data: profiles } = await db
       .from('profiles')

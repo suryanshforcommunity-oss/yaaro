@@ -9,7 +9,8 @@
     "start": "next start",
     "clean": "powershell -Command \"if (Test-Path .next) { Remove-Item -Recurse -Force .next }\"",
     "lint": "next lint",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --import ./tests/register-alias.mjs --test tests/security.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

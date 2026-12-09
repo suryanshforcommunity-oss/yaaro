@@ -11,6 +11,7 @@ export type NotificationType =
   | 'game_challenge'
   | 'compatibility_result'
   | 'room_activity'
+  | 'roommate_confirm_request'
   | 'flatmate_confirmed'
   | 'flat_setup_complete'
   | 'new_shared_expense'

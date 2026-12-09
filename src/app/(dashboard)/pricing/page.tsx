@@ -72,7 +72,7 @@ export default function PricingPage() {
         orderId: res.order.orderId,
         amount: res.order.amount,
       })
-      setPaymentRefInput(`pay_${Math.random().toString(36).substring(2, 9)}`)
+      setPaymentRefInput('')
     } else {
       setStatusMsg({ text: res.message || 'Failed to initiate order.', type: 'error' })
     }
@@ -83,22 +83,19 @@ export default function PricingPage() {
     if (!checkoutModal) return
 
     setIsConfirming(true)
-    const res = await confirmSubscriptionPaymentAction(
-      checkoutModal.orderId,
-      paymentRefInput,
-      'mock_signature_valid',
-      checkoutModal.plan,
-      checkoutModal.billingCycle
-    )
+    // Refresh verified entitlement status from server (granted only via verified Razorpay webhook/signature)
+    const fresh = await getSubscriptionOverviewAction()
     setIsConfirming(false)
 
-    if (res.success) {
-      setStatusMsg({ text: res.message, type: 'success' })
+    if (fresh.success && fresh.subscription && fresh.subscription.planTier === checkoutModal.plan && fresh.subscription.isActive) {
+      setCurrentSub(fresh.subscription)
       setCheckoutModal(null)
-      const fresh = await getSubscriptionOverviewAction()
-      if (fresh.subscription) setCurrentSub(fresh.subscription)
+      setStatusMsg({ text: `Verified! Your ${YAARO_PLANS[checkoutModal.plan].name} membership is active.`, type: 'success' })
     } else {
-      setStatusMsg({ text: res.message, type: 'error' })
+      setStatusMsg({
+        text: 'Payment confirmation is pending server webhook verification. Your membership will activate automatically once Razorpay confirms the payment.',
+        type: 'error',
+      })
     }
   }
 
@@ -395,21 +392,13 @@ export default function PricingPage() {
               </div>
 
               <form onSubmit={handleConfirmCheckout} className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="font-mono text-xs uppercase font-bold text-deepgreen block">
-                    Payment Gateway Reference (UPI / Card / NetBanking)
-                  </label>
-                  <input
-                    type="text"
-                    value={paymentRefInput}
-                    onChange={(e) => setPaymentRefInput(e.target.value)}
-                    placeholder="e.g. pay_29aBc1092 or UPI Ref"
-                    className="w-full px-3 py-2 border-2 border-deepgreen bg-cream-light font-mono text-xs text-deepgreen focus:outline-none"
-                    required
-                  />
-                  <span className="font-mono text-[10px] text-deepgreen/60 block">
-                    Razorpay abstraction active. Automatically authenticates transaction and updates database entitlements.
+                <div className="p-3 border border-deepgreen/40 bg-cream-light font-mono text-[11px] text-deepgreen/80 space-y-1">
+                  <span className="font-bold text-deepgreen uppercase block">
+                    Server-Verified Entitlements
                   </span>
+                  <p className="font-serif italic text-xs">
+                    Membership upgrades are granted exclusively after Razorpay confirms your payment via our signed server webhook.
+                  </p>
                 </div>
 
                 <div className="flex gap-3 pt-2">
@@ -418,14 +407,14 @@ export default function PricingPage() {
                     onClick={() => setCheckoutModal(null)}
                     className="flex-1 py-2.5 border-2 border-deepgreen bg-cream text-deepgreen font-mono text-xs font-bold uppercase hover:bg-cream-light"
                   >
-                    Cancel
+                    Close
                   </button>
                   <button
                     type="submit"
                     disabled={isConfirming}
                     className="flex-1 py-2.5 bg-tomato hover:bg-tomato-dark text-cream font-serif font-bold uppercase tracking-wider text-xs transition-colors shadow-[2px_2px_0px_#263F32] disabled:opacity-50"
                   >
-                    {isConfirming ? 'Confirming...' : 'Authorize Payment ↗'}
+                    {isConfirming ? 'Checking...' : 'Check Verified Status ↗'}
                   </button>
                 </div>
               </form>

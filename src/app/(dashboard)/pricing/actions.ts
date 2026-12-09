@@ -8,7 +8,15 @@ import {
   type PlanTier,
   type BillingCycle,
 } from '@/lib/subscription'
-import { paymentProvider } from '@/lib/payment-provider'
+import { paymentProvider, type PaidPlanTier, type PaidBillingCycle } from '@/lib/payment-provider'
+
+function isValidPaidPlan(planTier: string): planTier is PaidPlanTier {
+  return planTier === 'yaaro_pro' || planTier === 'landlord_verified'
+}
+
+function isValidPaidCycle(billingCycle: string): billingCycle is PaidBillingCycle {
+  return billingCycle === 'monthly' || billingCycle === 'annual'
+}
 
 export async function getSubscriptionOverviewAction() {
   try {
@@ -36,12 +44,11 @@ export async function createSubscriptionOrderAction(
       return { success: false, order: null, message: 'Unauthorized' }
     }
 
-    const order = await paymentProvider.createOrder(
-      user.id,
-      planTier as 'yaaro_pro' | 'landlord_verified',
-      billingCycle as 'monthly' | 'annual'
-    )
+    if (!isValidPaidPlan(planTier) || !isValidPaidCycle(billingCycle)) {
+      return { success: false, order: null, message: 'Invalid plan tier or billing cycle.' }
+    }
 
+    const order = await paymentProvider.createOrder(user.id, planTier, billingCycle)
     return { success: true, order }
   } catch (err: any) {
     return { success: false, order: null, message: err.message }
@@ -62,13 +69,21 @@ export async function confirmSubscriptionPaymentAction(
       return { success: false, message: 'Unauthorized' }
     }
 
-    // Verify payment with payment provider
-    const verification = await paymentProvider.verifyPayment(orderId, paymentId, signature)
+    if (!isValidPaidPlan(planTier) || !isValidPaidCycle(billingCycle)) {
+      return { success: false, message: 'Invalid plan tier or billing cycle.' }
+    }
+
+    // Verify payment signature and order ownership server-side (fail closed)
+    const verification = await paymentProvider.verifyPayment(
+      orderId,
+      paymentId,
+      signature,
+      user.id
+    )
     if (!verification.success) {
       return { success: false, message: verification.message }
     }
 
-    // Activate subscription in database
     return await activateSubscription(
       user.id,
       planTier,

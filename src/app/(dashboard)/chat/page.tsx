@@ -39,9 +39,12 @@ import {
   shareProfileCardAction,
   shareCompatibilityAction,
   generateFlatAgreementAction,
+  requestOrConfirmRoommateAction,
+  declineRoommateConfirmationAction,
   type ChatThreadItem,
   type ChatMessageItem,
 } from './actions'
+import { deriveConfirmationState } from '@/lib/chat-security'
 import { unmatchUser, reportUser } from '../matches/actions'
 import { createClient } from '@/lib/supabase/client'
 
@@ -95,10 +98,11 @@ function ChatContent() {
     async function initChat() {
       try {
         setIsLoading(true)
-        const sessionData = await getCurrentUserSessionData()
+        let [sessionData, userThreads] = await Promise.all([
+          getCurrentUserSessionData(),
+          refreshThreads(),
+        ])
         setCurrentUserData(sessionData)
-
-        let userThreads = await refreshThreads()
 
         // If URL has ?user=UUID, ensure conversation is active
         if (targetUserParam && targetUserParam !== sessionData?.user?.id) {
@@ -192,6 +196,12 @@ function ChatContent() {
   }, [activeThreadId])
 
   const currentThread = threads.find((t) => t.id === activeThreadId) || threads[0]
+  const myUserId = currentUserData?.user?.id || ''
+  const confirmationState = deriveConfirmationState(messages)
+  const isMutuallyConfirmed = confirmationState.status === 'mutually_confirmed'
+  const isPendingSecondParty = confirmationState.status === 'pending_second_party'
+  const isWaitingForPartner = isPendingSecondParty && confirmationState.initiatorId === myUserId
+  const isPartnerRequestingMe = isPendingSecondParty && confirmationState.initiatorId !== myUserId
 
   const myDisplayName =
     currentUserData?.profile?.full_name || currentUserData?.displayName || 'You'
@@ -297,10 +307,35 @@ function ChatContent() {
 
   const handleGenerateAgreement = async () => {
     if (!activeThreadId) return
-    setAgreementGenerated(true)
     const res = await generateFlatAgreementAction(activeThreadId)
     if (res.success) {
+      setAgreementGenerated(true)
       setAgreementText(res.agreementText)
+      const fresh = await getConversationMessages(activeThreadId)
+      setMessages(fresh)
+    } else if (res.error) {
+      setStatusMessage(res.error.replace('CONFIRMATION_REQUIRED: ', ''))
+      setTimeout(() => setStatusMessage(null), 4500)
+    }
+  }
+
+  const handleConfirmRoommate = async () => {
+    if (!activeThreadId) return
+    const res = await requestOrConfirmRoommateAction(activeThreadId)
+    setStatusMessage(res.message)
+    setTimeout(() => setStatusMessage(null), 4500)
+    if (res.success) {
+      const fresh = await getConversationMessages(activeThreadId)
+      setMessages(fresh)
+    }
+  }
+
+  const handleDeclineRoommate = async () => {
+    if (!activeThreadId) return
+    const res = await declineRoommateConfirmationAction(activeThreadId)
+    setStatusMessage(res.message)
+    setTimeout(() => setStatusMessage(null), 4000)
+    if (res.success) {
       const fresh = await getConversationMessages(activeThreadId)
       setMessages(fresh)
     }
@@ -445,6 +480,51 @@ function ChatContent() {
                   View in Discovery ↗
                 </Link>
               </div>
+            </div>
+          )
+        }
+
+        // Roommate Confirmation Request Card
+        if (parsed.type === 'roommate_confirmation') {
+          const isMutual = parsed.status === 'mutually_confirmed'
+          const isDeclined = parsed.status === 'declined'
+          const isWaitingOnMe = parsed.status === 'pending_second_party' && parsed.initiatorId !== myUserId
+          return (
+            <div className="border-2 border-deepgreen bg-butter/50 text-deepgreen p-4 shadow-[3px_3px_0px_#263F32] my-1 max-w-sm text-left space-y-2">
+              <div className="flex items-center justify-between border-b border-deepgreen/20 pb-1.5">
+                <span className="font-mono text-[10px] uppercase font-bold text-tomato">
+                  {isMutual
+                    ? '✓ MUTUAL ROOMMATE CONFIRMED'
+                    : isDeclined
+                    ? 'CONFIRMATION DECLINED'
+                    : '🤝 ROOMMATE CONFIRMATION'}
+                </span>
+              </div>
+              <p className="font-serif text-xs leading-relaxed">
+                {isMutual
+                  ? 'Both sides have confirmed! Your private two-party Rent Agreement is now unlocked and restricted exclusively to you two.'
+                  : isDeclined
+                  ? 'The roommate confirmation request was declined.'
+                  : isWaitingOnMe
+                  ? `${parsed.initiatorName || 'Your match'} confirmed you as their roommate. Confirm on your side to finalize!`
+                  : 'Confirmation sent! Waiting for the other roommate to confirm on their side.'}
+              </p>
+              {isWaitingOnMe && isPartnerRequestingMe && (
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={handleConfirmRoommate}
+                    className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-cream font-mono text-[10px] font-bold uppercase shadow-[1px_1px_0px_#263F32]"
+                  >
+                    Confirm Roommate ✓
+                  </button>
+                  <button
+                    onClick={handleDeclineRoommate}
+                    className="px-3 py-1.5 bg-cream border border-deepgreen text-deepgreen font-mono text-[10px] font-bold uppercase hover:bg-red-50"
+                  >
+                    Decline
+                  </button>
+                </div>
+              )}
             </div>
           )
         }
@@ -691,7 +771,45 @@ function ChatContent() {
                 </div>
 
                 {/* Header Controls */}
-                <div className="flex items-center gap-2 self-start sm:self-auto relative">
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto relative">
+                  {/* Mutual 2-Sided Roommate Confirmation */}
+                  {isMutuallyConfirmed ? (
+                    <span className="px-2.5 py-1.5 bg-emerald-100 border border-emerald-700 font-mono text-[11px] font-bold text-emerald-900 flex items-center gap-1">
+                      <UserCheck className="h-3.5 w-3.5" />
+                      <span>Roommate ✓</span>
+                    </span>
+                  ) : isWaitingForPartner ? (
+                    <span className="px-2.5 py-1.5 bg-butter border border-deepgreen font-mono text-[11px] font-bold text-deepgreen flex items-center gap-1">
+                      <RefreshCw className="h-3 w-3 animate-spin text-tomato" />
+                      <span>Awaiting Confirm</span>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={handleConfirmRoommate}
+                      className={`px-3 py-1.5 border border-deepgreen font-mono text-[11px] font-bold flex items-center gap-1 shadow-[2px_2px_0px_#263F32] transition-colors ${
+                        isPartnerRequestingMe
+                          ? 'bg-emerald-700 hover:bg-emerald-800 text-cream animate-pulse'
+                          : 'bg-cream hover:bg-butter text-deepgreen'
+                      }`}
+                      title="Requires confirmation from both sides"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
+                      <span>{isPartnerRequestingMe ? 'Confirm Roommate ✓' : 'Confirm Roommate'}</span>
+                    </button>
+                  )}
+
+                  {/* Text on WhatsApp Option */}
+                  <a
+                    href={currentThread.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 border border-deepgreen font-mono text-[11px] font-bold text-cream flex items-center gap-1.5 shadow-[2px_2px_0px_#263F32] transition-colors"
+                    title="Text on WhatsApp"
+                  >
+                    <PhoneCall className="h-3.5 w-3.5" />
+                    <span>WhatsApp</span>
+                  </a>
+
                   <Link
                     href={`/quiz?target=${currentThread.otherUserId || currentThread.id}`}
                     className="px-3 py-1.5 bg-cream hover:bg-butter border border-deepgreen font-mono text-[11px] font-bold text-deepgreen flex items-center gap-1 shadow-[2px_2px_0px_#263F32]"
@@ -702,9 +820,10 @@ function ChatContent() {
                   <button
                     onClick={handleGenerateAgreement}
                     className="px-3 py-1.5 bg-butter hover:bg-yellow-300 border border-deepgreen font-mono text-[11px] font-bold text-deepgreen flex items-center gap-1.5 shadow-[2px_2px_0px_#263F32]"
+                    title="Private 2-party Rent Agreement (requires mutual roommate confirmation)"
                   >
                     <FileText className="h-3.5 w-3.5" />
-                    <span>Flat Compact</span>
+                    <span>Rent Agreement</span>
                   </button>
 
                   <button

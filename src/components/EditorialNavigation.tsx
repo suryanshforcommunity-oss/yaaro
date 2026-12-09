@@ -46,13 +46,32 @@ export default function EditorialNavigation({
   const [isNotificationsOpen, setIsNotificationsOpen] = useState<boolean>(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false)
   const [isNavigating, setIsNavigating] = useState<boolean>(false)
+  const [showLoadingOverlay, setShowLoadingOverlay] = useState<boolean>(false)
   const [isVerified, setIsVerified] = useState<boolean>(false)
 
   // Reset navigation indicator and close mobile menu whenever pathname updates
   useEffect(() => {
     setIsNavigating(false)
+    setShowLoadingOverlay(false)
     setIsMobileMenuOpen(false)
   }, [pathname])
+
+  // Show themed editorial loading animation if page transition takes >200ms
+  useEffect(() => {
+    if (!isNavigating) {
+      setShowLoadingOverlay(false)
+      return
+    }
+    const overlayTimer = setTimeout(() => setShowLoadingOverlay(true), 200)
+    const failsafeTimer = setTimeout(() => {
+      setIsNavigating(false)
+      setShowLoadingOverlay(false)
+    }, 10000)
+    return () => {
+      clearTimeout(overlayTimer)
+      clearTimeout(failsafeTimer)
+    }
+  }, [isNavigating])
 
   useEffect(() => {
     async function loadUser() {
@@ -353,6 +372,26 @@ export default function EditorialNavigation({
           </button>
         </div>
       </div>
+
+      {/* YAARO Editorial Loading Animation Overlay (appears if transition >200ms) */}
+      {showLoadingOverlay && (
+        <div className="fixed inset-0 z-[90] bg-cream/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-deepgreen font-serif animate-in fade-in duration-150">
+          <div className="border-2 border-deepgreen bg-cream-light px-8 py-6 shadow-[6px_6px_0px_#263F32] flex flex-col items-center gap-4">
+            <div className="flex items-baseline gap-1">
+              <span className="text-3xl font-black tracking-tighter uppercase text-deepgreen">
+                YAARO
+              </span>
+              <span className="text-tomato italic text-2xl lowercase">.live</span>
+            </div>
+            <div className="w-40 h-1.5 bg-deepgreen/20 overflow-hidden relative border border-deepgreen">
+              <div className="h-full bg-tomato animate-pulse w-2/3" />
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-widest text-deepgreen/70 font-bold">
+              Loading Collective...
+            </span>
+          </div>
+        </div>
+      )}
     </>
   )
 }
