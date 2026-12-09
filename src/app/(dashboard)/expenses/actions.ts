@@ -846,6 +846,7 @@ export async function confirmExpenseAction(expenseId: string) {
   try {
     const { data: myProfile } = await db.from('profiles').select('full_name').eq('id', user.id).maybeSingle()
     const { data: part } = await db.from('expense_participants').select('*').eq('expense_id', expenseId).eq('user_id', user.id).maybeSingle()
+    if (!part) return { success: false, error: 'Forbidden: You are not a participant in this expense.' }
 
     let meta: any = {}
     try { meta = JSON.parse(part?.upi_transaction_ref || '{}') } catch {}
@@ -881,6 +882,7 @@ export async function disputeExpenseAction(expenseId: string, reason: string) {
     const { data: myProfile } = await db.from('profiles').select('full_name').eq('id', user.id).maybeSingle()
     const { data: exp } = await db.from('shared_expenses').select('paid_by_user_id, title').eq('id', expenseId).maybeSingle()
     const { data: part } = await db.from('expense_participants').select('*').eq('expense_id', expenseId).eq('user_id', user.id).maybeSingle()
+    if (!part) return { success: false, error: 'Forbidden: You are not a participant in this expense.' }
 
     let meta: any = {}
     try { meta = JSON.parse(part?.upi_transaction_ref || '{}') } catch {}

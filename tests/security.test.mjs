@@ -393,3 +393,9 @@ test('WhatsApp URL helper builds valid click-to-chat links', () => {
   const withoutPhone = buildWhatsAppChatUrl(null, 'Aarav')
   assert.equal(withoutPhone.startsWith('https://api.whatsapp.com/send?text='), true)
 })
+
+test('Email OTP verification contains no hardcoded 123456/1234 bypass', () => {
+  const verificationSrc = fs.readFileSync(path.resolve('src/lib/verification.ts'), 'utf8')
+  assert.equal(verificationSrc.includes("cleanToken === '123456'"), false)
+  assert.equal(verificationSrc.includes("cleanToken === '1234'"), false)
+})

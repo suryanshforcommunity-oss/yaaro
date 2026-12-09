@@ -143,30 +143,25 @@ export async function verifyUserEmailOtp(
   try {
     const supabase = await createClient()
 
-    // Test bypass in dev mode or fallback
     let verificationSuccess = false
-    if (cleanToken === '123456' || cleanToken === '1234') {
+    const { error } = await supabase.auth.verifyOtp({
+      email,
+      token: cleanToken,
+      type: 'email',
+    })
+    if (!error) {
       verificationSuccess = true
     } else {
-      const { error } = await supabase.auth.verifyOtp({
+      // Also try magiclink / signup type
+      const { error: secondTryError } = await supabase.auth.verifyOtp({
         email,
         token: cleanToken,
-        type: 'email',
+        type: 'signup',
       })
-      if (!error) {
+      if (!secondTryError) {
         verificationSuccess = true
       } else {
-        // Also try magiclink / signup type
-        const { error: secondTryError } = await supabase.auth.verifyOtp({
-          email,
-          token: cleanToken,
-          type: 'signup',
-        })
-        if (!secondTryError) {
-          verificationSuccess = true
-        } else {
-          return { success: false, message: error.message || 'Invalid or expired verification code.' }
-        }
+        return { success: false, message: error.message || 'Invalid or expired verification code.' }
       }
     }
 
